@@ -1,0 +1,18 @@
+[
+  {"source": "ksh", "name": "Abara", "county": "Zemplén", "pdf_page": 164, "printed_page": 134},
+  {"source": "ksh", "name": "Sárospatak", "county": "Zemplén", "district": "Sárospataki", "pdf_page": 164, "printed_page": 134},
+  {"source": "ksh", "name": "Brassó", "county": "Brassó", "pdf_page": 222, "printed_page": 192},
+  {"source": "ksh", "name": "Apácza", "county": "Brassó", "district": "Alvidéki", "pdf_page": 222, "printed_page": 192},
+  {"source": "ksh", "name": "Hosszúfalu", "county": "Brassó", "district": "Hétfalusi", "pdf_page": 222, "printed_page": 192},
+  {"source": "ksh", "name": "Kolozsvár", "county": "Kolozs", "civil_registry": "Kolozsvár", "pdf_page": 826, "printed_page": 796},
+  {"source": "ksh", "name": "Üllő", "county": "Pest-Pilis-Solt-Kiskun", "district": "Monori", "civil_registry": "Üllő", "pdf_page": 1304, "printed_page": 1274},
+  {"source": "ksh", "name": "Ülke", "county": "Udvarhely", "district": "Udvarhelyi", "civil_registry": "Székelyszenttamás", "pdf_page": 1304, "printed_page": 1274},
+  {"source": "ksh", "name": "Pozsony", "county": "Pozsony", "civil_registry": "Pozsony", "pdf_page": 1090, "printed_page": 1060},
+  {"source": "ksh", "name": "Pozsonybesztercze", "county": "Pozsony", "district": "Pozsonyi", "civil_registry": "Pozsonybesztercze", "pdf_page": 1090, "printed_page": 1060},
+  {"source": "sebok", "name": "Abara", "modern_name": "Oborín", "country_code": "SK", "county": "ZEMP."},
+  {"source": "sebok", "name": "Abafája", "modern_name": "Apalina", "country_code": "RO"},
+  {"source": "sebok", "name": "Abafalva", "modern_name": "Abovce", "country_code": "SK"},
+  {"source": "sebok", "name": "Abdalóc", "modern_name": "Edlitz im Burgenland", "country_code": "A"},
+  {"source": "sebok", "name": "Kiskolozsvár", "modern_name": "Glasing", "country_code": "A", "county": "VAS"},
+  {"source": "sebok", "name": "Kolozsvár", "modern_name": "Cluj-Napoca", "aliases": ["Cluj", "Klausenburg"], "country_code": "RO", "county": "KOLOZS, Tjv."}
+]

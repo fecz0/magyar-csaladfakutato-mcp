@@ -201,6 +201,9 @@ class StdioTests(unittest.TestCase):
             }}, 5),
             "{",
             message("initialize", {"protocolVersion": "2025-11-25"}, 6),
+            message("tools/call", {"name": "helyseg_kereses", "arguments": {
+                "nev": "Oborin", "ev": 1900, "elo_sebok": False,
+            }}, 7),
         ]
         run = subprocess.run(
             [sys.executable, "-B", str(WORK / "mnl_mcp.py")], cwd=WORK,
@@ -210,12 +213,12 @@ class StdioTests(unittest.TestCase):
         )
         self.assertEqual(run.stderr, "")
         replies = [json.loads(line) for line in run.stdout.splitlines()]
-        self.assertEqual([reply["id"] for reply in replies], [1, 2, 3, 4, 5, None, 6])
+        self.assertEqual([reply["id"] for reply in replies], [1, 2, 3, 4, 5, None, 6, 7])
         self.assertEqual(replies[0]["result"]["protocolVersion"], "2025-11-25")
         self.assertEqual(replies[6]["error"]["code"], -32600)
         tools = replies[1]["result"]["tools"]
         self.assertEqual({tool["name"] for tool in tools},
-                         {"mnl_search", "mnl_page", "mnl_search_lines", "mnl_save"})
+                         {"mnl_search", "mnl_page", "mnl_search_lines", "mnl_save", "helyseg_kereses"})
         self.assertTrue(all(tool["inputSchema"]["type"] == "object" for tool in tools))
         result = replies[2]["result"]
         self.assertFalse(result["isError"])
@@ -224,6 +227,9 @@ class StdioTests(unittest.TestCase):
         self.assertTrue(replies[3]["result"]["isError"])
         self.assertTrue(replies[4]["result"]["isError"])
         self.assertEqual(replies[5]["error"]["code"], -32700)
+        places = replies[7]["result"]["structuredContent"]
+        self.assertEqual({row["source"] for row in places["results"]}, {"ksh", "sebok"})
+        self.assertEqual(places["requested_year"], 1900)
 
 
 if __name__ == "__main__":

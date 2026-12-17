@@ -15,10 +15,13 @@ import tempfile
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from gazetteer import Gazetteer
+
 
 HOST = "adatbazisokonline.mnl.gov.hu"
 BASE_URL = f"https://{HOST}"
-USER_AGENT = "Magyar-Csaladfakutato-MCP/0.1.0"
+VERSION = "0.2.0"
+USER_AGENT = f"Magyar-Csaladfakutato-MCP/{VERSION}"
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 DOCS_DB = "allami-anyakonyvek-docs"
 SLUG = r"[a-zA-Z0-9_-]+"
@@ -393,6 +396,14 @@ TOOLS = [
     tool("mnl_search_lines", "Keresés és a mintára illeszkedő HTR-sorok laponként.",
          ["db", "query", "pattern"], db=STRING, query=STRING, pattern=STRING,
          limit=limit_schema(20), title_filter=OPTIONAL_STRING),
+    tool("helyseg_kereses",
+         "Történeti helynév keresése a KSH 1913-as helységnévtárában és a Sebők-féle szótárban.",
+         ["nev"], nev={**STRING, "description": "Egy település neve vagy névváltozata."},
+         ev={"type": "integer", "minimum": 1, "maximum": 9999,
+             "description": "A keresett esemény éve. A KSH kiadásának éve ettől független."},
+         limit=limit_schema(10),
+         elo_sebok={"type": "boolean", "default": False,
+                    "description": "Küldje el a településnevet a Sebők-féle online keresőnek is."}),
     tool("mnl_save", "Kép és HTR-mellékfájl mentése az archívumba felülírás nélkül.",
          ["url"], url=STRING, persons={**STRING, "default": ""},
          note={**STRING, "default": ""}),
@@ -411,7 +422,10 @@ def validate_arguments(schema, arguments):
         spec = properties[name]
         if spec["type"] == "integer":
             if type(value) is not int or not spec["minimum"] <= value <= spec["maximum"]:
-                raise ValueError(f"{name}: 1 és 50 közötti egész szám szükséges.")
+                raise ValueError(f"{name}: {spec['minimum']} és {spec['maximum']} közötti egész szám szükséges.")
+        elif spec["type"] == "boolean":
+            if type(value) is not bool:
+                raise ValueError(f"{name}: logikai érték szükséges.")
         elif not isinstance(value, str) and not (value is None and spec["type"] == ["string", "null"]):
             raise ValueError(f"{name}: szöveg szükséges.")
 
@@ -421,14 +435,20 @@ def rpc_error(request_id, code, message):
 
 
 class Server:
-    def __init__(self, mnl):
+    def __init__(self, mnl, gazetteer=None):
         self.protocol = None
         self.initialized = False
+        places = gazetteer or Gazetteer()
+        handlers = {
+            "mnl_search": mnl.search,
+            "mnl_page": mnl.page,
+            "mnl_search_lines": mnl.search_lines,
+            "mnl_save": mnl.save,
+            "helyseg_kereses": places.search,
+        }
         self.tools = {
-            descriptor["name"]: (descriptor["inputSchema"], method)
-            for descriptor, method in zip(
-                TOOLS, (mnl.search, mnl.page, mnl.search_lines, mnl.save)
-            )
+            descriptor["name"]: (descriptor["inputSchema"], handlers[descriptor["name"]])
+            for descriptor in TOOLS
         }
 
     def dispatch(self, message):
@@ -457,7 +477,7 @@ class Server:
             result = {
                 "protocolVersion": self.protocol,
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "magyar-csaladfakutato-mcp", "version": "0.1.0"},
+                "serverInfo": {"name": "magyar-csaladfakutato-mcp", "version": VERSION},
             }
         elif method == "ping":
             result = {}
@@ -488,7 +508,7 @@ class Server:
 
 
 def main():
-    server = Server(MNL())
+    server = Server(MNL(), Gazetteer.from_environment())
     for line in sys.stdin.buffer:
         try:
             message = json.loads(line.decode("utf-8"))
