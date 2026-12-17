@@ -95,6 +95,13 @@ class MNLTests(unittest.TestCase):
         self.assertEqual(mcp.htr_lines(source, re.compile("felső utca", re.I)),
                          ["Felső utca"])
 
+    def test_many_alternative_readings_do_not_explode(self):
+        # 20 words x 24 readings would be 24**20 combinations without a cap.
+        words = {f"10-{column}-10-10": {str(score): f"w{column}r{score}" for score in range(24)}
+                 for column in range(0, 400, 20)}
+        source = "const o = JSON.parse('" + json.dumps(words) + "');"
+        self.assertEqual(mcp.htr_lines(source, re.compile("nincs ilyen")), [])
+
     def test_combined_search_and_partial_failure(self):
         found = self.mnl.search_lines(DB, QUERY, "minta ádám", limit=1,
                                       title_filter="116. oldal")
@@ -201,8 +208,8 @@ class StdioTests(unittest.TestCase):
             }}, 5),
             "{",
             message("initialize", {"protocolVersion": "2025-11-25"}, 6),
-            message("tools/call", {"name": "helyseg_kereses", "arguments": {
-                "nev": "Oborin", "ev": 1900, "elo_sebok": False,
+            message("tools/call", {"name": "place_search", "arguments": {
+                "name": "Oborin", "year": 1900, "live_sebok": False,
             }}, 7),
         ]
         run = subprocess.run(
@@ -218,7 +225,7 @@ class StdioTests(unittest.TestCase):
         self.assertEqual(replies[6]["error"]["code"], -32600)
         tools = replies[1]["result"]["tools"]
         self.assertEqual({tool["name"] for tool in tools},
-                         {"mnl_search", "mnl_page", "mnl_search_lines", "mnl_save", "helyseg_kereses"})
+                         {"mnl_search", "mnl_page", "mnl_search_lines", "mnl_save", "place_search"})
         self.assertTrue(all(tool["inputSchema"]["type"] == "object" for tool in tools))
         result = replies[2]["result"]
         self.assertFalse(result["isError"])

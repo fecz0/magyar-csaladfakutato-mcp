@@ -13,7 +13,7 @@ def sebok_row(columns):
 
 class GazetteerTests(unittest.TestCase):
     def test_reverse_lookup_preserves_both_sources_and_the_requested_year(self):
-        result = Gazetteer().search(" oborín ", ev=1898)
+        result = Gazetteer().search(" oborín ", year=1898)
         ksh, sebok = result["results"]
         self.assertEqual((ksh["name"], ksh["edition_year"], ksh["pdf_page"]), ("Abara", 1913, 164))
         self.assertTrue(ksh["source_url"].endswith("#page=164"))
@@ -41,7 +41,7 @@ class GazetteerTests(unittest.TestCase):
             "Példafalva", "[MINTA]", "", "<a>[A]</a>",
         ]) + "</table>"
         result = Gazetteer(sebok_search=lambda name: parse_sebok(markup)).search(
-            "Mintafalva", elo_sebok=True)
+            "Mintafalva", live_sebok=True)
         self.assertEqual(result["results"][0]["aliases"], ["Muster", "Beispiel", "Példafalva"])
         self.assertEqual(result["sources"]["sebok"], "live_and_sample")
         self.assertEqual(parse_sebok("<span>Nincs találat.</span>"), [])
@@ -52,7 +52,7 @@ class GazetteerTests(unittest.TestCase):
             raise OSError("offline")
 
         with tempfile.TemporaryDirectory() as temp:
-            result = Gazetteer(Path(temp) / "missing", unavailable).search("Abara", elo_sebok=True)
+            result = Gazetteer(Path(temp) / "missing", unavailable).search("Abara", live_sebok=True)
         self.assertEqual(result["sources"], {
             "ksh": "ocr_unavailable_sample_used", "sebok": "live_unavailable_sample_used",
         })

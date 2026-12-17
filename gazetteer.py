@@ -14,6 +14,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 KSH_PDF = "https://www.kshkonyvtar.hu/helysegnevtar/1913/helysegnevtar-1913.pdf"
 SEBOK_URL = "https://sebok2.adatbank.ro/index.php"
 KSH_EDITION = 1913
+USER_AGENT = "Magyar-Csaladfakutato-MCP (+https://github.com/fecz0/magyar-csaladfakutato-mcp)"
 SEED = Path(__file__).with_name("data") / "helysegek.json"
 DEFAULT_KSH_TEXT = Path(__file__).with_name("local-data") / "ksh-1913.txt"
 WORDS = re.compile(r"[^\W_]+", re.UNICODE)
@@ -108,7 +109,7 @@ class NoRedirect(HTTPRedirectHandler):
 def search_sebok(name):
     payload = urlencode({"szo": name, "mutato": "mindenben"}).encode("ascii")
     request = Request(f"{SEBOK_URL}?action=keres", data=payload,
-                      headers={"User-Agent": "Magyar-Csaladfakutato-MCP"})
+                      headers={"User-Agent": USER_AGENT})
     with build_opener(NoRedirect()).open(request, timeout=8) as response:
         raw = response.read(1_000_001)
         if len(raw) > 1_000_000:
@@ -164,7 +165,7 @@ class Gazetteer:
 
     @classmethod
     def from_environment(cls):
-        configured = os.environ.get("MNL_KSH_1913_TEXT")
+        configured = os.environ.get("KSH_1913_TEXT")
         if configured:
             return cls(configured)
         return cls(DEFAULT_KSH_TEXT if DEFAULT_KSH_TEXT.is_file() else None)
@@ -180,8 +181,8 @@ class Gazetteer:
             pages.append((list(map(normalize, lines)), lines))
         return pages
 
-    def search(self, nev, ev=None, limit=10, elo_sebok=False):
-        name = " ".join(nev.split())
+    def search(self, name, year=None, limit=10, live_sebok=False):
+        name = " ".join(name.split())
         query = normalize(name)
         if len(query) < 2 or len(name) > 120:
             raise ValueError("A helynév 2–120 karakter hosszú lehet.")
@@ -190,7 +191,7 @@ class Gazetteer:
         for row in self.seed:
             if rank(names_of(row), query) < 3:
                 selected[record_key(row)] = row
-        if elo_sebok:
+        if live_sebok:
             try:
                 for row in self.sebok_search(name):
                     selected[record_key(row)] = row
@@ -221,9 +222,9 @@ class Gazetteer:
                 sources["ksh"] = "ocr_unavailable_sample_used"
 
         response = {
-            "query": name, "requested_year": ev, "ksh_edition_year": KSH_EDITION,
+            "query": name, "requested_year": year, "ksh_edition_year": KSH_EDITION,
             "sources": sources, "results": results[:limit], "ocr_candidates": ocr,
         }
-        if ev is not None and ev != KSH_EDITION:
+        if year is not None and year != KSH_EDITION:
             response["year_note"] = "A KSH-találat az 1913-as kiadás állapotát közli."
         return response

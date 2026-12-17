@@ -1,48 +1,112 @@
 # Magyar Családfakutató MCP
 
-Helyben futó, stdio-alapú MCP-szerver az MNL Adatbázisok Online kutatásához. Python 3.10 vagy újabb kell hozzá. A futtatáshoz elég a Python beépített könyvtára.
+Helyben futó [MCP](https://modelcontextprotocol.io/)-szerver magyar családfakutatáshoz. Egy MI-asszisztens (például Claude) ezzel kereshet a **Magyar Nemzeti Levéltár** online adatbázisaiban, olvashatja a digitalizált anyakönyvi lapok gépi átiratát, mentheti a lapképeket, és megkeresheti a történeti településneveket.
 
-Klónozás után a repo mappájában add hozzá a szervert a Claude Code-hoz.
+*English: a local MCP server for Hungarian genealogy research. It searches the online databases of the National Archives of Hungary (MNL), reads the machine transcriptions of digitised civil registers, saves page images, and looks up historical Hungarian place names. Tool output and messages are in Hungarian.*
+
+> **Nem hivatalos eszköz.** A projekt nem kapcsolódik a Magyar Nemzeti Levéltárhoz, a KSH-hoz vagy az Adatbankhoz. A nyilvános webes felületeiket használja, ezért egy oldalváltozás után egyes eszközök hibát adhatnak. Kérlek, mértékkel használd, és tartsd be a források felhasználási feltételeit.
+
+## Források és rövidítések
+
+| Rövidítés | Jelentés |
+| --- | --- |
+| **MNL** | [Magyar Nemzeti Levéltár](https://mnl.gov.hu/). Az `mnl_*` eszközök az [Adatbázisok Online](https://adatbazisokonline.mnl.gov.hu/) felületén keresnek, például az 1895 utáni állami anyakönyvekben. |
+| **HTR** | *Handwritten Text Recognition*, vagyis kézírás-felismerés. Az MNL a kézírásos lapokhoz gépi olvasatot is közöl, gyakran több alternatívával. Ez nem forrás: minden adatot ellenőrizz a lapképen. |
+| **KSH 1913** | A [Központi Statisztikai Hivatal](https://www.ksh.hu/) 1913-as helységnévtára, a [KSH Könyvtár digitalizált kiadásában](https://www.kshkonyvtar.hu/article/56/959/helysegnevtarak). A trianoni határváltozások előtti utolsó teljes helységnévtár. |
+| **Sebők** | Sebők László *[Határon túli magyar helységnévszótár](https://sebok2.adatbank.ro/)* című munkája. A történeti magyar és a mai hivatalos településneveket kapcsolja össze. |
+
+## Telepítés
+
+Python 3.10 vagy újabb kell hozzá. A szerver csak a standard könyvtárat használja, így nincs mit telepíteni.
+
+```sh
+git clone https://github.com/fecz0/magyar-csaladfakutato-mcp.git
+cd magyar-csaladfakutato-mcp
+```
+
+**Claude Code** (a repo mappájából):
 
 ```sh
 claude mcp add magyar-csaladfakutato -- python3 "$PWD/mnl_mcp.py"
 ```
 
-| Eszköz | Eredmény |
+**Claude Desktop és más MCP-kliensek** (`claude_desktop_config.json` vagy a kliens saját beállítása):
+
+```json
+{
+  "mcpServers": {
+    "magyar-csaladfakutato": {
+      "command": "python3",
+      "args": ["/abszolut/ut/magyar-csaladfakutato-mcp/mnl_mcp.py"],
+      "env": {"MNL_ARCHIVE_ROOT": "/abszolut/ut/csaladfa-archivum"}
+    }
+  }
+}
+```
+
+## Eszközök
+
+| Eszköz | Mire jó |
 | --- | --- |
-| `mnl_search` | Találatok egy MNL-adatbázisból. |
-| `mnl_page` | Az MNL-lap gépi olvasata és kép-URL-je. |
-| `mnl_search_lines` | Keresés és a mintára illeszkedő gépi sorok a találati lapokon. |
-| `mnl_save` | Kép és Markdown-mellékfájl az archívumba, felülírás nélkül. |
+| `mnl_search` | Keresés egy MNL-adatbázisban, az MNL Boolean-szintaxisával (`"Kiss János" AND halotti AND Üllő`). Az opcionális `title_filter` az első 50 találat címére szűr. |
+| `mnl_page` | Egy lap címe, kép-URL-je és HTR-sorai. Az opcionális `pattern` (regex, kisbetű-nagybetű nem számít) a soron belüli alternatív olvasatokra is illeszkedik. |
+| `mnl_search_lines` | Az előző kettő együtt: keresés, majd minden találati lapról a mintára illeszkedő sorok. |
+| `mnl_save` | A lapkép és egy Markdown-mellékfájl mentése (metaadatok, HTR, jegyzet). Meglévő fájlt nem ír felül. |
+| `place_search` | Történeti településnév keresése a KSH 1913 és a Sebők-szótár adataiban, a mai és az idegen nyelvű névváltozatokra is. |
 
-A mentéshez add meg a kliens környezetében az `MNL_ARCHIVE_ROOT` abszolút útvonalát. A fájlok a `sources/mnl/<lap-adatbázis>/` alkönyvtárba kerülnek. A mentés opcionális `persons` és `note` mezői a helyi mellékfájlba kerülnek.
+A gyakori MNL-adatbázis a kézírás-felismeréssel kereshető állami anyakönyvek gyűjteménye: `allami-anyakonyvek-kezirasfelismeressel`. A lapnézetek a `allami-anyakonyvek-docs` adatbázisban vannak, ez a `mnl_page` alapértelmezése.
 
-Az MNL-eszközök a levéltár webes felületét használják. A gépi olvasatot vesd össze az eredeti képpel. A tesztadatok mesterségesek, a tesztek hálózat nélkül futnak.
+Példa `mnl_search_lines` hívásra:
+
+```json
+{
+  "db": "allami-anyakonyvek-kezirasfelismeressel",
+  "query": "\"Kiss János\" AND halotti AND Üllő",
+  "pattern": "kiss\\s+jános",
+  "limit": 5
+}
+```
+
+Példa `place_search` hívásra: a `{"name": "Oborín", "year": 1900}` kérésre a válaszban az Abara–Oborín névpár és a KSH 1913 megfelelő PDF-oldala szerepel.
+
+## Beállítások
+
+| Környezeti változó | Jelentés |
+| --- | --- |
+| `MNL_ARCHIVE_ROOT` | A `mnl_save` mentési gyökere (abszolút út). A fájlok a `sources/mnl/<adatbázis>/` alá kerülnek. Ha nincs megadva, a mentés le van tiltva. |
+| `KSH_1913_TEXT` | A KSH 1913 kötet szövegének helye a teljes szövegű kereséshez (lásd lent). Alapértelmezés: `local-data/ksh-1913.txt`. |
+
+### Teljes szövegű keresés a KSH 1913 kötetben
+
+A csomagolt `data/helysegek.json` csak egy kis, lapképen ellenőrzött mintát tartalmaz. A teljes kötetben így kereshetsz:
+
+1. Töltsd le a [PDF-et](https://www.kshkonyvtar.hu/helysegnevtar/1913/helysegnevtar-1913.pdf) (kb. 140 MB).
+2. Alakítsd szöveggé a [Poppler](https://poppler.freedesktop.org/) `pdftotext` eszközével (macOS-en `brew install poppler`):
+
+```sh
+mkdir -p local-data
+pdftotext -layout helysegnevtar-1913.pdf local-data/ksh-1913.txt
+```
+
+Ezután a `place_search` az `ocr_candidates` mezőben a szövegrétegből származó találatokat is visszaadja, mindegyikhez a PDF megfelelő oldalára mutató linkkel. A digitalizált kötet szövegrétege hibás lehet. Az ilyen találatot ezért a lapképen kell ellenőrizni, és üres eredményből nem következik, hogy a település hiányzik a kötetből.
+
+### Élő Sebők-keresés
+
+A `live_sebok: true` paraméterrel a szerver a településnevet a [Sebők-szótár](https://sebok2.adatbank.ro/) nyilvános keresőjének is elküldi. Ha a kereső nem érhető el, a válasz csak a helyi mintát tartalmazza, és a `sources` mező ezt jelzi.
+
+## Fejlesztés
+
+A tesztek mesterséges mintaadatokkal, hálózat nélkül futnak:
 
 ```sh
 python3 -m unittest discover -s tests -v
 ```
 
-[MCP stdio specifikáció](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+Továbbfejlesztési ötletek:
 
-## Történeti helységkereső
+- A KSH-kötet közigazgatási és betűrendes részének feldolgozása oldalsablonok szerint.
+- Bővebb Sebők-index az Adatbank strukturált exportjából.
 
-A `helyseg_kereses` magyar, mai és más névváltozatokra keres. Például a `{"nev":"Oborin","ev":1900}` kéréshez az Abara–Oborín névpárt és az 1913-as KSH-kötet megfelelő oldalát adja vissza. A pontos névalak előrébb kerül a részleges egyezésnél. Az ékezet- és kisbetű-normalizálás mellett az eredeti névalakok is megmaradnak. A különböző településeket a kereső akkor is önálló találatként kezeli, ha a nevük hasonló.
+## Licenc
 
-- **KSH.** A csomagolt minta a lapképen ellenőrzött rekordokat tartalmaz. Minden rekord mellé visszakereshető PDF-oldal jár. Az `ev` a kutatás évét jelzi, a találat a kiadás évét és a forrásban olvasható állapotot adja vissza.
-- **Sebők.** Az ellenőrzött minta hálózat nélkül is használható. Az `elo_sebok: true` a megadott településnevet elküldi a nyilvános keresőűrlapra is. A válasz hozzáadja a forrás rekordjait és jelzi, ha csak a helyi minta volt elérhető. A webes űrlap egyes mai nevekre, például az Oborín névre, nem ad találatot. Az ellenőrzött mintában szereplő mai nevekre működik a visszakeresés. Az országkódok és a megyei rövidítések a szótár alakját követik.
-
-### Keresés a teljes 1913-as KSH-kötet szövegében
-
-Töltsd le a [KSH Könyvtár 1913-as PDF-jét](https://www.kshkonyvtar.hu/helysegnevtar/1913/helysegnevtar-1913.pdf). A Poppler `pdftotext` eszközével egyszer állítsd elő a helyi keresőszöveget a repo mappájában.
-
-```sh
-mkdir -p local-data
-pdftotext -layout /eleresi/ut/helysegnevtar-1913.pdf local-data/ksh-1913.txt
-```
-
-Másik helyről az `MNL_KSH_1913_TEXT` változóval adható meg a szövegfájl. A PDF és a kivonata helyi adat. A szerver az oldaltörésekből állapítja meg a PDF-oldalszámot. Az `ocr_candidates` mező szövegemlítéseket ad az eredeti lapra mutató linkkel. Az OCR eltéveszthet betűket vagy oszlopokat, így ezeket a találatokat a képen kell ellenőrizni. A digitalizált kötet hibás szövegrétege miatt az üres eredmény önmagában nem igazolja egy település hiányát.
-
-A következő bővítéshez a KSH közigazgatási és betűrendes részeit oldalsablononként érdemes feldolgozni, a többhasábos sorokat külön ellenőrizve. Egy bővebb Sebők-indexhez az Adatbank strukturált adatexportja lenne megbízható kiindulópont. A jelenlegi prototípus a mintát és az egyedi webes keresést használja.
-
-[KSH helységnévtárak](https://www.kshkonyvtar.hu/article/56/959/helysegnevtarak) · [Sebők helynévszótára](https://sebok2.adatbank.ro/)
+Lásd a [LICENSE](LICENSE) fájlt. A forrásadatok (MNL, KSH, Sebők) jogai az eredeti kiadóknál maradnak.

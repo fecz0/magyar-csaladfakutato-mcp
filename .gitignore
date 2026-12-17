@@ -1,8 +1,23 @@
+# Python
 __pycache__/
 *.py[cod]
 .venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local secrets and tool settings
 .env*
-.DS_Store
-sources/
-*.log
+.claude/
+.mcp.json
+
+# Local data: the KSH PDF and its text, saved archive pages, logs
 local-data/
+sources/
+*.pdf
+*.log
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store

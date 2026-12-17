@@ -5,7 +5,7 @@ import base64
 from datetime import date
 import html
 from http.client import HTTPException
-from itertools import product
+from itertools import islice, product
 import json
 import os
 from pathlib import Path
@@ -21,9 +21,11 @@ from gazetteer import Gazetteer
 HOST = "adatbazisokonline.mnl.gov.hu"
 BASE_URL = f"https://{HOST}"
 VERSION = "0.2.0"
-USER_AGENT = f"Magyar-Csaladfakutato-MCP/{VERSION}"
+USER_AGENT = f"Magyar-Csaladfakutato-MCP/{VERSION} (+https://github.com/fecz0/magyar-csaladfakutato-mcp)"
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 DOCS_DB = "allami-anyakonyvek-docs"
+# Upper bound on alternative-reading combinations tried per HTR row.
+MAX_COMBINATIONS = 10_000
 SLUG = r"[a-zA-Z0-9_-]+"
 DOC_ID = r"[0-9A-Fa-f]+"
 PAGE_PATH = re.compile(rf"/hwrview/({SLUG})/({DOC_ID})/?")
@@ -230,7 +232,7 @@ def htr_lines(source, pattern=None):
             lines.append(" ".join(best))
             continue
         matching_line = next(
-            (candidate for candidate in map(" ".join, product(*row))
+            (candidate for candidate in map(" ".join, islice(product(*row), MAX_COMBINATIONS))
              if pattern.search(candidate)),
             None,
         )
@@ -365,9 +367,9 @@ def saved_pair(jpg, md):
     raise FileExistsError("A kép és a mellékfájl célútvonalán hiányos vagy érvénytelen pár áll.")
 
 
-def tool(name, description, required, **properties):
+def tool(tool_name, description, required, /, **properties):
     return {
-        "name": name,
+        "name": tool_name,
         "description": description,
         "inputSchema": {
             "type": "object",
@@ -396,14 +398,15 @@ TOOLS = [
     tool("mnl_search_lines", "Keresés és a mintára illeszkedő HTR-sorok laponként.",
          ["db", "query", "pattern"], db=STRING, query=STRING, pattern=STRING,
          limit=limit_schema(20), title_filter=OPTIONAL_STRING),
-    tool("helyseg_kereses",
-         "Történeti helynév keresése a KSH 1913-as helységnévtárában és a Sebők-féle szótárban.",
-         ["nev"], nev={**STRING, "description": "Egy település neve vagy névváltozata."},
-         ev={"type": "integer", "minimum": 1, "maximum": 9999,
-             "description": "A keresett esemény éve. A KSH kiadásának éve ettől független."},
+    tool("place_search",
+         "Történeti helynév keresése a KSH 1913-as helységnévtárában és Sebők László "
+         "Határon túli magyar helységnévszótárában.",
+         ["name"], name={**STRING, "description": "Egy település neve vagy névváltozata."},
+         year={"type": "integer", "minimum": 1, "maximum": 9999,
+               "description": "A keresett esemény éve. A KSH kiadásának éve ettől független."},
          limit=limit_schema(10),
-         elo_sebok={"type": "boolean", "default": False,
-                    "description": "Küldje el a településnevet a Sebők-féle online keresőnek is."}),
+         live_sebok={"type": "boolean", "default": False,
+                     "description": "Küldje el a településnevet a Sebők-szótár online keresőjének is."}),
     tool("mnl_save", "Kép és HTR-mellékfájl mentése az archívumba felülírás nélkül.",
          ["url"], url=STRING, persons={**STRING, "default": ""},
          note={**STRING, "default": ""}),
@@ -444,7 +447,7 @@ class Server:
             "mnl_page": mnl.page,
             "mnl_search_lines": mnl.search_lines,
             "mnl_save": mnl.save,
-            "helyseg_kereses": places.search,
+            "place_search": places.search,
         }
         self.tools = {
             descriptor["name"]: (descriptor["inputSchema"], handlers[descriptor["name"]])
@@ -500,7 +503,7 @@ class Server:
                 }
                 if self.protocol in PROTOCOLS[:2]:
                     result["structuredContent"] = data
-            except (OSError, ValueError, re.error, KeyError, TypeError) as error:
+            except Exception as error:  # a tool error must not stop the stdio server
                 result = {"content": [{"type": "text", "text": str(error)}], "isError": True}
         else:
             return rpc_error(request_id, -32601, "Method not found")
